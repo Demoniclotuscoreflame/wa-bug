@@ -1,1 +1,25 @@
+plugins {
+    id 'com.android.application'
+}
 
+android {
+    namespace 'com.v.waBug'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.v.waBug"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.janeasystems:rn-nodejs-mobile:1.0.0'
+}
