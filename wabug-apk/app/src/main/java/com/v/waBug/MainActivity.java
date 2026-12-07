@@ -3,15 +3,13 @@ package com.v.waBug;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
-import com.janeasystems.rn_nodejs_mobile.NodeJS;
+import org.nodejs.android.NodeMobile; // Import library Node.js
 
 public class MainActivity extends AppCompatActivity {
-    private WebView web;
     private TextView log;
     private EditText target, phone, count, delay, kind;
 
@@ -20,56 +18,53 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
 
+        // 1. Inisialisasi UI
         target = findViewById(R.id.target);
         phone  = findViewById(R.id.phone);
         count  = findViewById(R.id.count);
         delay  = findViewById(R.id.delay);
         kind   = findViewById(R.id.kind);
         log    = findViewById(R.id.log);
-        web    = findViewById(R.id.web);
 
-        // Node bridge — engine sudah start otomatis dari NodeJS.startEngine()
-        web.getSettings().setJavaScriptEnabled(true);
-        web.addJavascriptInterface(new Bridge(), "AndroidBridge");
-        web.loadData("<html><body>bridge</body></html>", "text/html", "utf-8");
+        // 2. Inisialisasi Node.js
+        // (Taruh kode yang kamu tanyain di sini)
+        try {
+            NodeMobile.init(this, "nodejs-project/index.js");
 
-        // NodeJS dengan callback event
-        NodeJS.startEngine(this, getFilesDir().getAbsolutePath(), event -> {
-            final String json = event.toString();
-            runOnUiThread(() -> log.append(json + "\n"));
-            // teruskan ke JS di WebView juga
-            web.post(() -> web.evaluateJavascript(
-                "window.__waBridge && window.__waBridge.onEvent(" + json + ")", null));
+            // Listener untuk nerima pesan dari Node.js (misal: dapet pairing code)
+            NodeMobile.setMessageListener(message -> {
+                runOnUiThread(() -> log.append(message.toString() + "\n"));
+            });
+        } catch (Exception e) {
+            log.append("Gagal start Node.js: " + e.getMessage() + "\n");
+        }
+
+        // 3. Tombol Aksi
+        Button btnPair = findViewById(R.id.btnPair);
+        Button btnSend = findViewById(R.id.btnSend);
+        Button btnStatus = findViewById(R.id.btnStatus);
+
+        btnPair.setOnClickListener(v -> {
+            String nomor = phone.getText().toString();
+            log.append("Minta kode pairing untuk: " + nomor + "\n");
+            // Kirim perintah ke Node.js
+            NodeMobile.send("pair", nomor);
         });
 
-        // inject __waBridge ke Node
-        web.post(() -> web.evaluateJavascript(
-            "window.__waBridge = { onEvent: function(o){ AndroidBridge.onNodeEvent(JSON.stringify(o)); } };",
-            null));
+        btnSend.setOnClickListener(v -> {
+            String t = target.getText().toString();
+            String k = kind.getText().toString();
+            String c = count.getText().toString();
+            String d = delay.getText().toString();
+            log.append("Kirim burst ke: " + t + "\n");
+            
+            // Kirim perintah ke Node.js (format JSON biar rapi)
+            String payload = String.format("{\"target\":\"%s\",\"kind\":\"%s\",\"count\":%s,\"delay\":%s}", t, k, c, d);
+            NodeMobile.send("send", payload);
+        });
 
-        findViewById(R.id.btnPair).setOnClickListener(v ->
-            callNode("__v.pair('" + phone.getText() + "')"));
-
-        findViewById(R.id.btnSend).setOnClickListener(v ->
-            callNode("__v.send('" + target.getText() + "','" + kind.getText()
-                    + "'," + count.getText() + "," + delay.getText() + ")"));
-
-        findViewById(R.id.btnStatus).setOnClickListener(v ->
-            callNode("__v.status()"));
-    }
-
-    private void callNode(String expr) {
-        web.post(() -> web.evaluateJavascript(
-            "window.__waBridge && window.__waBridge.onEvent({type:'log',msg:'call " + expr + "'});" +
-            "try { " + expr + "; } catch(e){ window.__waBridge.onEvent({type:'error',msg:String(e)}); }",
-            null));
-    }
-
-    // JS → Android
-    class Bridge {
-        @JavascriptInterface
-        public void onNodeEvent(String json) {
-            runOnUiThread(() -> log.append(json + "\n"));
-        }
+        btnStatus.setOnClickListener(v -> {
+            NodeMobile.send("status", "");
+        });
     }
 }
