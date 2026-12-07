@@ -119,7 +119,34 @@ global.__v = {
   },
   status: () => (linked ? 'linked' : 'unlinked'),
 };
-
+// --- Jembatan NodeMobile ke Java ---
+if (typeof process !== 'undefined' && process.channel) {
+  process.channel.on('message', (msg) => {
+    try {
+      const cmd = JSON.parse(msg);
+      if (cmd.channel === 'pair') {
+        requestPairing(cmd.data).then(code => {
+          process.channel.send(JSON.stringify({ type: 'pairing_code', code }));
+        }).catch(e => {
+          process.channel.send(JSON.stringify({ type: 'error', msg: String(e) }));
+        });
+      } 
+      else if (cmd.channel === 'send') {
+        const args = JSON.parse(cmd.data);
+        sendBurst(args.target, args.kind, args.count, args.delay).then(() => {
+          process.channel.send(JSON.stringify({ type: 'sent', msg: 'Selesai' }));
+        }).catch(e => {
+          process.channel.send(JSON.stringify({ type: 'error', msg: String(e) }));
+        });
+      }
+      else if (cmd.channel === 'status') {
+        process.channel.send(JSON.stringify({ type: 'status', linked }));
+      }
+    } catch (e) {
+      process.channel.send(JSON.stringify({ type: 'error', msg: 'JSON Parse Error: ' + e.message }));
+    }
+  });
+}
 // ---------- boot ----------
 startSocket().then(() => {
   global.__waBridge?.onEvent({ type: 'ready' });
