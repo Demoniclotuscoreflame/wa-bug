@@ -21,6 +21,5 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
-    // Dependency Node.js (pastikan maven jitpack ada di settings.gradle)
-    implementation 'com.janeasystems:rn-nodejs-mobile:1.0.0'
+    implementation 'org.nodejs:node-mobile:0.8.0'
 }
